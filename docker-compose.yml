@@ -1,0 +1,24 @@
+services:
+  herdr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: herdr:latest
+    container_name: herdr
+    restart: unless-stopped
+    ports:
+      - "7682:7681"
+    environment:
+      - TERM=xterm-256color
+      - COLORTERM=truecolor
+      - SHELL=/bin/bash
+      - HERDR_WORKSPACE_DIR=/workspace
+    volumes:
+      - ./data:/root
+      - /DATA/containers:/workspace
+      - /var/run/docker.sock:/var/run/docker.sock
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
