@@ -25,11 +25,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Node.js 22 LTS (Required for modern Claude Code and agent runtimes)
+# Install Node.js 22 LTS + Global Coding Agents (Claude Code, BharatCode)
 RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get install -y nodejs \
-    && npm install -g @anthropic-ai/claude-code \
+    && npm install -g @anthropic-ai/claude-code bharatcode \
     && rm -rf /var/lib/apt/lists/*
+
+# Install OpenCode CLI
+RUN curl -fsSL https://opencode.ai/install | bash \
+    && ln -sf /root/.opencode/bin/opencode /usr/local/bin/opencode
+
+# Install Antigravity CLI (agy)
+RUN curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --dir /usr/local/bin \
+    && ln -sf /usr/local/bin/agy /usr/local/bin/antigravity
 
 # Install ttyd static binary
 RUN curl -fsSL https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64 -o /usr/local/bin/ttyd \
@@ -45,7 +53,7 @@ RUN curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-27.
     && rm -rf /tmp/docker
 
 # Pre-initialize agent directories for herdr integrations
-RUN mkdir -p /root/.claude /root/.config/opencode /root/.gemini/config
+RUN mkdir -p /root/.claude /root/.config/opencode /root/.config/BharatCode /root/.gemini/config
 
 WORKDIR /workspace
 
