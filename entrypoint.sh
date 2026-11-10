@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 set -e
 
-echo "[herdr-init] Initializing Herdr environment..."
-mkdir -p /root/.config/herdr /root/.claude /root/.config/opencode /root/.gemini/config
+mkdir -p /root/.config/herdr /root/.claude /root/.config/opencode
 
-# Ensure agent integrations are active
+# Register agent integrations
 herdr integration install claude 2>/dev/null || true
 herdr integration install opencode 2>/dev/null || true
 herdr integration install antigravity-cli 2>/dev/null || true
 
-# Start background Herdr server daemon if not already running
-echo "[herdr-init] Starting background Herdr server daemon..."
+# Start server daemon and grant host socket permissions
 herdr server start || true
+chmod 666 /root/.config/herdr/*.sock 2>/dev/null || true
 
-echo "[herdr-init] Launching ttyd web bridge on port 7681 (wrapping herdr)..."
+# Launch ttyd web bridge
 exec /usr/local/bin/ttyd \
   --port 7681 \
   --writable \
