@@ -24,6 +24,9 @@ check "is valid bash syntax"        bash -n "$ROOT/entrypoint.sh"
 check "is executable"               test -x "$ROOT/entrypoint.sh"
 check "uses set -e"                 grep -qx 'set -e' "$ROOT/entrypoint.sh"
 check "ends by exec'ing ttyd"       grep -q '^exec /usr/local/bin/ttyd' "$ROOT/entrypoint.sh"
+# card 149: the web terminal must never run unauthenticated.
+check "requires HERDR_TTYD_CREDENTIAL" grep -q 'HERDR_TTYD_CREDENTIAL' "$ROOT/entrypoint.sh"
+check "passes -c credential to ttyd" grep -q -- '-c "\${HERDR_TTYD_CREDENTIAL}"' "$ROOT/entrypoint.sh"
 
 # ---------------------------------------------------------------------------
 echo "static: Dockerfile / compose consistency"
@@ -81,7 +84,42 @@ EOF
   chmod +x "$FAKE_BIN/herdr" "$FAKE_BIN/ttyd"
 }
 
+# Card 149: ttyd must refuse to start without a user:pass credential.
+# Case 0a: unset -> non-zero exit, no ttyd, error names the variable (not a value).
+make_stubs 0
+OUT="$(env -u HERDR_TTYD_CREDENTIAL bash "$SANDBOX/entrypoint.sh" 2>&1)"; RC=$?
+[ "$RC" -ne 0 ] && ok "fails closed when credential is unset" \
+                || fail "fails closed when credential is unset" "rc=$RC"
+check "does not launch ttyd when credential is unset" \
+  bash -c "! grep -q '^ttyd ' '$LOG'"
+case "$OUT" in
+  *HERDR_TTYD_CREDENTIAL*) ok "error names the missing variable (no value)" ;;
+  *) fail "error names the missing variable (no value)" "$OUT" ;;
+esac
+
+# Case 0b: empty -> same fail-closed behaviour.
+make_stubs 0
+OUT="$(HERDR_TTYD_CREDENTIAL="" bash "$SANDBOX/entrypoint.sh" 2>&1)"; RC=$?
+[ "$RC" -ne 0 ] && ok "fails closed when credential is empty" \
+                || fail "fails closed when credential is empty" "rc=$RC"
+check "does not launch ttyd when credential is empty" \
+  bash -c "! grep -q '^ttyd ' '$LOG'"
+
+# Case 0c: no ':' -> refuse, and never echo the value.
+make_stubs 0
+OUT="$(HERDR_TTYD_CREDENTIAL="topsecretnocolon" bash "$SANDBOX/entrypoint.sh" 2>&1)"; RC=$?
+[ "$RC" -ne 0 ] && ok "fails closed when credential lacks ':'" \
+                || fail "fails closed when credential lacks ':'" "rc=$RC"
+check "does not launch ttyd when credential lacks ':'" \
+  bash -c "! grep -q '^ttyd ' '$LOG'"
+case "$OUT" in
+  *topsecretnocolon*) fail "never echoes the credential value" "$OUT" ;;
+  *) ok "never echoes the credential value" ;;
+esac
+
 # Case 1: everything succeeds
+CRED="poc-user:poc-pass"
+export HERDR_TTYD_CREDENTIAL="$CRED"
 make_stubs 0
 OUT="$(PATH="$FAKE_BIN:$PATH" bash "$SANDBOX/entrypoint.sh" 2>&1)"; RC=$?
 [ "$RC" -eq 0 ] && ok "exits 0 when all steps succeed" || fail "exits 0 when all steps succeed" "rc=$RC"
@@ -98,6 +136,7 @@ check "launches ttyd on port 7681 with --writable" grep -qE '^ttyd .*--port 7681
 check "ttyd wraps the herdr binary" grep -qE "^ttyd .* $FAKE_BIN/herdr\$" "$LOG"
 check "ttyd is launched last (after integrations and server start)" \
   bash -c "[ \"\$(tail -n1 '$LOG' | cut -d' ' -f1)\" = ttyd ]"
+check "passes the credential to ttyd with -c" grep -q -- "-c $CRED" "$LOG"
 
 # Case 2: integration/server failures must not abort startup (|| true).
 make_stubs 1

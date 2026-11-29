@@ -10,6 +10,7 @@ services:
       - "7682:7681"
     environment:
       - BHARATCODE_API_KEY=${BHARATCODE_API_KEY}
+      - HERDR_TTYD_CREDENTIAL=${HERDR_TTYD_CREDENTIAL}
       - TERM=xterm-256color
       - COLORTERM=truecolor
       - SHELL=/bin/bash
