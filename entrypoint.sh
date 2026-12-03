@@ -4,6 +4,10 @@ set -e
 # --- ttyd web bridge credential (card 149, fail closed) ---------------------
 # The web terminal must never be served without authentication. Format is
 # user:pass. The value is never printed or logged — only the variable name.
+# file-secret takes precedence (card 224 follow-up)
+if [ -z "${HERDR_TTYD_CREDENTIAL:-}" ] && [ -f /run/secrets/ttyd_credential ]; then
+  HERDR_TTYD_CREDENTIAL="$(cat /run/secrets/ttyd_credential)"
+fi
 if [ -z "${HERDR_TTYD_CREDENTIAL:-}" ]; then
   echo "ERROR: HERDR_TTYD_CREDENTIAL is unset or empty; refusing to start ttyd" >&2
   exit 1

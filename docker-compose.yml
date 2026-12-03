@@ -6,6 +6,11 @@ services:
     image: herdr:latest
     container_name: herdr
     restart: unless-stopped
+    # tini as PID 1: ttyd (the current entrypoint) never wait()s its children,
+    # so crashed agent chrome/node/cat children accumulate as zombies (347 on
+    # 2026-11-12). init: true injects a reaping init; takes effect on the next
+    # container recreate, which also flushes the existing zombies.
+    init: true
     ports:
       - "7682:7681"
     environment:
