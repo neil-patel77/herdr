@@ -1,0 +1,11 @@
+# Build context is small on purpose. The image only needs entrypoint.sh;
+# everything else here is runtime data or local configuration that must not be
+# shipped to the build daemon (6.4 GB of agent state, plus a .env).
+.git
+.env
+data
+config
+tests
+docker-compose.yml
+entrypoint.sh.bak-*
+*.bak-*
